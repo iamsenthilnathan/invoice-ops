@@ -291,6 +291,9 @@ export function DecisionWorkspace({
           role="separator"
           aria-orientation="vertical"
           aria-label="Resize PDF and evidence panes"
+          aria-valuemin={28}
+          aria-valuemax={70}
+          aria-valuenow={Math.round(leftPct)}
           tabIndex={0}
           onMouseDown={() => setDragging(true)}
           onKeyDown={(e) => {
