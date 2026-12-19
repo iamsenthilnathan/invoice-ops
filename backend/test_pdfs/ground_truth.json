@@ -21,7 +21,7 @@
     "subtotal": "800.00",
     "tax_amount": "0.00",
     "total_amount": "800.00",
-    "expected_decision": "APPROVED"
+    "expected_decision": "NEEDS_REVIEW"
   },
   "03_missing_po.pdf": {
     "vendor_name": "Acme Cloud Services Inc.",

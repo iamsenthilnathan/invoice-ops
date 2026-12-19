@@ -9,12 +9,25 @@ from app.db.migrations import run_migrations
 from app.db.models import InvoiceRun, PurchaseOrder, ValidationResult
 from app.db.seed import seed_database
 from app.schemas.decision import DecisionStatus
-from app.schemas.invoice import ExtractedField, ExtractedInvoice
+from app.schemas.invoice import ExtractedField, ExtractedInvoice, InvoiceLineItem
 from app.services.run_service import apply_decision_atomically
 
 
 def make_invoice(vendor: str, inv_num: str, po_num: str, total: str) -> ExtractedInvoice:
     amt = Decimal(total)
+    if po_num == "PO-2026-1002":
+        line = InvoiceLineItem(description="Standing Desk Converters", quantity=Decimal("2"), unit_price=Decimal("250.00"), line_total=Decimal("500.00"))
+    else:
+        qty = (amt / Decimal("800.00")).quantize(Decimal("0.01")) if amt % Decimal("800.00") == 0 else Decimal("1")
+        unit = Decimal("800.00") if amt % Decimal("800.00") == 0 else amt
+        if amt <= Decimal("8000.00") and amt in (Decimal("1000.00"), Decimal("2000.00"), Decimal("2500.00"), Decimal("3000.00"), Decimal("6000.00")):
+            # Use Enterprise Cloud Compute - Q4 with matching unit price ($800) only when divisible; else use Managed Database Hosting ($500)
+            if amt % Decimal("500.00") == 0 and amt <= Decimal("2000.00"):
+                line = InvoiceLineItem(description="Managed Database Hosting", quantity=amt / Decimal("500.00"), unit_price=Decimal("500.00"), line_total=amt)
+            else:
+                line = InvoiceLineItem(description="Enterprise Cloud Compute - Q4", quantity=amt / Decimal("800.00"), unit_price=Decimal("800.00"), line_total=amt)
+        else:
+            line = InvoiceLineItem(description="Enterprise Cloud Compute - Q4", quantity=qty, unit_price=unit, line_total=amt)
     return ExtractedInvoice(
         vendor_name=ExtractedField(value=vendor, confidence=Decimal("0.95"), evidence="Header"),
         invoice_number=ExtractedField(value=inv_num, confidence=Decimal("0.95"), evidence="Inv #"),
@@ -23,6 +36,7 @@ def make_invoice(vendor: str, inv_num: str, po_num: str, total: str) -> Extracte
         subtotal=ExtractedField(value=amt, confidence=Decimal("0.95"), evidence="Subtotal"),
         tax_amount=ExtractedField(value=Decimal("0.00"), confidence=Decimal("0.95"), evidence="Tax"),
         total_amount=ExtractedField(value=amt, confidence=Decimal("0.95"), evidence="Total"),
+        line_items=[line],
         overall_confidence=Decimal("0.95"),
     )
 

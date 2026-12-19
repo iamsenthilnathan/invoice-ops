@@ -6,22 +6,22 @@
   --color-surface-hover: #F4F3EF;
   --color-surface-selected: #EFECE6;
   --color-text-primary: #19221E;
-  --color-text-secondary: #68716C;
-  --color-text-muted: #848C87;
+  --color-text-secondary: #545D58;
+  --color-text-muted: #5C6660;
   --color-border: #E3E5DF;
   --color-border-strong: #CFD3CB;
 
   /* Semantic decision states */
-  --color-approved: #27835C;
+  --color-approved: #1F6B4B;
   --color-approved-bg: #EBF5F0;
   --color-approved-border: #C4E2D3;
 
-  --color-review: #9E6F24;
+  --color-review: #7D5618;
   --color-review-accent: #B98636;
   --color-review-bg: #FAF3E6;
   --color-review-border: #EBD8B4;
 
-  --color-rejected: #BA5353;
+  --color-rejected: #9B3C3C;
   --color-rejected-bg: #F9ECEC;
   --color-rejected-border: #E8C6C6;
 

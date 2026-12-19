@@ -4,7 +4,7 @@ from unittest.mock import MagicMock
 from app.config import ToleranceConfig
 from app.db.seed import normalize_name
 from app.schemas.decision import DecisionStatus
-from app.schemas.invoice import ExtractedField, ExtractedInvoice, FieldStatus
+from app.schemas.invoice import ExtractedField, ExtractedInvoice, InvoiceLineItem, FieldStatus
 from app.services.decision_engine import (
     DuplicateContext,
     POContext,
@@ -61,6 +61,14 @@ def test_negative_discount_from_llm_is_normalized():
         tax_amount=ExtractedField(value=Decimal("64.00"), confidence=Decimal("0.95"), evidence="Tax: $64.00"),
         discount_amount=ExtractedField(value=Decimal("-14.00"), confidence=Decimal("0.95"), evidence="Discount: -$14.00"),
         total_amount=ExtractedField(value=Decimal("850.00"), confidence=Decimal("0.95"), evidence="Total Due: $850.00"),
+        line_items=[
+            InvoiceLineItem(
+                description="Standing Desk Converters",
+                quantity=Decimal("1"),
+                unit_price=Decimal("250.00"),
+                line_total=Decimal("250.00"),
+            )
+        ],
     )
     verified = verify_evidence_against_text(inv, text)
     assert verified.discount_amount.value == Decimal("14.00")
@@ -68,6 +76,35 @@ def test_negative_discount_from_llm_is_normalized():
     po = _make_po("PO-2026-1001", "Acme Cloud Services Inc.", 1000000, 0)
     res = evaluate_invoice_decision(verified, po, DuplicateContext(), ToleranceConfig())
     assert res.status == DecisionStatus.APPROVED
+
+
+def test_missing_line_items_without_table_header_needs_review():
+    """Even when no table header is detected, a PO with line items requires extracted line items to approve."""
+    text = (
+        "Vendor: Apex Office Supplies LLC\n"
+        "Invoice Number: DEMO-SCAN-005\n"
+        "PO Reference: PO-2026-1002\n"
+        "Currency: USD\n"
+        "Subtotal: $250.00\n"
+        "Tax: $0.00\n"
+        "Total Due: $250.00\n"
+    )
+    inv = ExtractedInvoice(
+        vendor_name=ExtractedField(value="Apex Office Supplies LLC", confidence=Decimal("0.95"), evidence="Vendor: Apex Office Supplies LLC"),
+        invoice_number=ExtractedField(value="DEMO-SCAN-005", confidence=Decimal("0.95"), evidence="Invoice Number: DEMO-SCAN-005"),
+        po_number=ExtractedField(value="PO-2026-1002", confidence=Decimal("0.95"), evidence="PO Reference: PO-2026-1002"),
+        currency=ExtractedField(value="USD", confidence=Decimal("0.95"), evidence="Currency: USD"),
+        subtotal=ExtractedField(value=Decimal("250.00"), confidence=Decimal("0.95"), evidence="Subtotal: $250.00"),
+        tax_amount=ExtractedField(value=Decimal("0.00"), confidence=Decimal("0.95"), evidence="Tax: $0.00"),
+        total_amount=ExtractedField(value=Decimal("250.00"), confidence=Decimal("0.95"), evidence="Total Due: $250.00"),
+        line_items=[],
+        line_items_expected=False,
+    )
+    verified = verify_evidence_against_text(inv, text)
+    po = _make_po("PO-2026-1002", "Apex Office Supplies LLC", 250000, 100000)
+    res = evaluate_invoice_decision(verified, po, DuplicateContext(), ToleranceConfig())
+    assert res.status == DecisionStatus.NEEDS_REVIEW
+    assert any(c.rule_evaluated == "LINE_ITEM_EXTRACTION_INCOMPLETE" for c in res.checks)
 
 
 def test_llm_missing_line_items_with_table_header_cannot_auto_approve():

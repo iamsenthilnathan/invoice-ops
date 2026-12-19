@@ -129,7 +129,11 @@ export function DecisionInbox({
         </div>
       </div>
 
-      <div className="inbox-list" role="listbox" aria-label="Invoices">
+      <div
+        className="inbox-list"
+        role={!loading && !error && sortedRuns.length > 0 ? 'listbox' : undefined}
+        aria-label="Invoices"
+      >
         {loading ? (
           <div className="state-center">
             <p className="state-desc">Loading invoice decisions…</p>

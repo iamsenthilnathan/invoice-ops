@@ -406,8 +406,11 @@ def evaluate_invoice_decision(
         )
 
     # 9. Line-item quantity & unit-price validation
-    if po.line_items and invoice.line_items_expected and not invoice.line_items:
-        msg = "Invoice contains a line-item table, but no line items could be extracted for validation."
+    if po.line_items and not invoice.line_items:
+        msg = (
+            "Invoice does not contain extracted line items required to validate "
+            f"against {len(po.line_items)} purchase order line item(s)."
+        )
         checks.append(
             ValidationCheck(
                 rule_evaluated="LINE_ITEM_EXTRACTION_INCOMPLETE",

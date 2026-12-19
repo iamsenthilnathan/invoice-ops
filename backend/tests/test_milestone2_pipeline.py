@@ -226,6 +226,14 @@ def test_concurrent_identical_uploads_only_one_approved(tmp_path):
             subtotal=ExtractedField(value=Decimal("2000.00"), confidence=Decimal("0.95"), evidence="2000.00"),
             tax_amount=ExtractedField(value=Decimal("0.00"), confidence=Decimal("0.95"), evidence="0.00"),
             total_amount=ExtractedField(value=Decimal("2000.00"), confidence=Decimal("0.95"), evidence="2000.00"),
+            line_items=[
+                InvoiceLineItem(
+                    description="Managed Database Hosting",
+                    quantity=Decimal("4"),
+                    unit_price=Decimal("500.00"),
+                    line_total=Decimal("2000.00"),
+                )
+            ],
         )
 
         # Wait — because both rows start as PROCESSING with the same hash,
