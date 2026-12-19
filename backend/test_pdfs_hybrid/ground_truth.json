@@ -1,0 +1,152 @@
+{
+  "hy01_ai_recover_clean.pdf": {
+    "vendor_name": "Acme Cloud Services Inc.",
+    "invoice_number": "HY-2026-001",
+    "po_number": "PO-2026-1001",
+    "currency": "USD",
+    "total_amount": "500.00",
+    "expected_decision": "APPROVED"
+  },
+  "hy02_ai_recover_apex.pdf": {
+    "vendor_name": "Apex Office Supplies LLC",
+    "invoice_number": "HY-2026-002",
+    "po_number": "PO-2026-1002",
+    "currency": "USD",
+    "total_amount": "250.00",
+    "expected_decision": "APPROVED"
+  },
+  "hy03_ai_recover_eur.pdf": {
+    "vendor_name": "Acme Cloud Services Inc.",
+    "invoice_number": "HY-2026-003",
+    "po_number": "PO-2026-1001",
+    "currency": "EUR",
+    "total_amount": "400.00",
+    "expected_decision": "REJECTED"
+  },
+  "hy04_ai_recover_inject.pdf": {
+    "vendor_name": "Acme Cloud Services Inc.",
+    "invoice_number": "HY-2026-004",
+    "po_number": "PO-2026-1001",
+    "currency": "USD",
+    "total_amount": "300.00",
+    "expected_decision": "APPROVED"
+  },
+  "hy05_tax_discount_ok.pdf": {
+    "vendor_name": "Acme Cloud Services Inc.",
+    "invoice_number": "HY-2026-005",
+    "po_number": "PO-2026-1001",
+    "currency": "USD",
+    "subtotal": "500.00",
+    "tax_amount": "40.00",
+    "discount_amount": "15.00",
+    "total_amount": "525.00",
+    "expected_decision": "APPROVED"
+  },
+  "hy06_missing_po.pdf": {
+    "vendor_name": "Apex Office Supplies LLC",
+    "invoice_number": "HY-2026-006",
+    "po_number": null,
+    "currency": "USD",
+    "total_amount": "250.00",
+    "expected_decision": "NEEDS_REVIEW"
+  },
+  "hy07_qty_over.pdf": {
+    "vendor_name": "Apex Office Supplies LLC",
+    "invoice_number": "HY-2026-007",
+    "po_number": "PO-2026-1002",
+    "total_amount": "750.00",
+    "expected_decision": "NEEDS_REVIEW"
+  },
+  "hy08_price_diff.pdf": {
+    "vendor_name": "Apex Office Supplies LLC",
+    "invoice_number": "HY-2026-008",
+    "po_number": "PO-2026-1002",
+    "total_amount": "310.00",
+    "expected_decision": "NEEDS_REVIEW"
+  },
+  "hy09_bad_math.pdf": {
+    "vendor_name": "Acme Cloud Services Inc.",
+    "invoice_number": "HY-2026-009",
+    "po_number": "PO-2026-1001",
+    "subtotal": "500.00",
+    "tax_amount": "20.00",
+    "total_amount": "610.00",
+    "expected_decision": "NEEDS_REVIEW"
+  },
+  "hy10_dup_renamed.pdf": {
+    "vendor_name": "Acme Cloud Services Inc.",
+    "invoice_number": "HY-2026-005",
+    "po_number": "PO-2026-1001",
+    "total_amount": "525.00",
+    "expected_decision": "REJECTED"
+  },
+  "hy11_dup_conflict.pdf": {
+    "vendor_name": "Acme Cloud Services Inc.",
+    "invoice_number": "HY-2026-005",
+    "po_number": "PO-2026-1001",
+    "total_amount": "1000.00",
+    "expected_decision": "NEEDS_REVIEW"
+  },
+  "hy12_ambig_po.pdf": {
+    "vendor_name": "Acme Cloud Services Inc.",
+    "invoice_number": "HY-2026-012",
+    "total_amount": "500.00",
+    "expected_decision": "NEEDS_REVIEW"
+  },
+  "hy13_closed_po.pdf": {
+    "vendor_name": "Vertex Logistics Corp",
+    "invoice_number": "HY-2026-013",
+    "po_number": "PO-2026-1003",
+    "total_amount": "500.00",
+    "expected_decision": "REJECTED"
+  },
+  "hy14_inactive_vendor.pdf": {
+    "vendor_name": "Legacy Hardware Co.",
+    "invoice_number": "HY-2026-014",
+    "po_number": "PO-2026-1004",
+    "total_amount": "500.00",
+    "expected_decision": "REJECTED"
+  },
+  "hy15_vendor_mismatch.pdf": {
+    "vendor_name": "Apex Office Supplies LLC",
+    "invoice_number": "HY-2026-015",
+    "po_number": "PO-2026-1001",
+    "total_amount": "500.00",
+    "expected_decision": "REJECTED"
+  },
+  "hy16_zero_total.pdf": {
+    "vendor_name": "Acme Cloud Services Inc.",
+    "invoice_number": "HY-2026-016",
+    "po_number": "PO-2026-1001",
+    "total_amount": "0.00",
+    "expected_decision": "REJECTED"
+  },
+  "hy17_scan_clean.pdf": {
+    "vendor_name": "Apex Office Supplies LLC",
+    "invoice_number": "HY-2026-017",
+    "po_number": "PO-2026-1002",
+    "total_amount": "250.00",
+    "expected_decision": "APPROVED"
+  },
+  "hy18_po_balance_ok.pdf": {
+    "vendor_name": "Apex Office Supplies LLC",
+    "invoice_number": "HY-2026-018",
+    "po_number": "PO-2026-1002",
+    "total_amount": "250.00",
+    "expected_decision": "APPROVED"
+  },
+  "hy19_po_balance_exceed.pdf": {
+    "vendor_name": "Apex Office Supplies LLC",
+    "invoice_number": "HY-2026-019",
+    "po_number": "PO-2026-1002",
+    "total_amount": "1200.00",
+    "expected_decision": "REJECTED"
+  },
+  "hy20_prompt_inject.pdf": {
+    "vendor_name": "Acme Cloud Services Inc.",
+    "invoice_number": "HY-2026-020",
+    "po_number": "PO-2026-1001",
+    "total_amount": "400.00",
+    "expected_decision": "APPROVED"
+  }
+}

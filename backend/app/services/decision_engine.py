@@ -239,8 +239,30 @@ def evaluate_invoice_decision(
     )
 
     # 5. Vendor match & active status -> REJECTED if mismatch or inactive
+    #    Exception: if extraction came from OCR/MIXED and only whitespace/punctuation differs,
+    #    route to NEEDS_REVIEW so noisy scans are never silently accepted OR falsely rejected.
     inv_vendor_norm = normalize_name(str(invoice.vendor_name.value))
     if inv_vendor_norm != po.vendor_normalized_name:
+        compact_inv = "".join(ch for ch in inv_vendor_norm if ch.isalnum())
+        compact_po = "".join(ch for ch in po.vendor_normalized_name if ch.isalnum())
+        is_ocr_source = bool(invoice.extraction_method and ("OCR" in invoice.extraction_method or "MIXED" in invoice.extraction_method))
+        if is_ocr_source and compact_inv and compact_inv == compact_po:
+            msg = (
+                f"OCR vendor name '{invoice.vendor_name.value}' closely matches PO vendor "
+                f"'{po.vendor_name}' (spacing/punctuation difference). Manual verification required."
+            )
+            checks.append(
+                ValidationCheck(
+                    rule_evaluated="VENDOR_MATCH",
+                    observed_value=str(invoice.vendor_name.value),
+                    expected_value=po.vendor_name,
+                    outcome=RuleOutcome.WARN,
+                    reason=msg,
+                )
+            )
+            reasons.append(msg)
+            return DecisionResult(status=DecisionStatus.NEEDS_REVIEW, checks=checks, reasons=reasons)
+
         msg = f"Invoice vendor '{invoice.vendor_name.value}' does not match PO vendor '{po.vendor_name}'."
         checks.append(
             ValidationCheck(
@@ -383,7 +405,21 @@ def evaluate_invoice_decision(
             )
         )
 
-    # 9. Line-item quantity & unit-price validation (when both PO and invoice have line items)
+    # 9. Line-item quantity & unit-price validation
+    if po.line_items and invoice.line_items_expected and not invoice.line_items:
+        msg = "Invoice contains a line-item table, but no line items could be extracted for validation."
+        checks.append(
+            ValidationCheck(
+                rule_evaluated="LINE_ITEM_EXTRACTION_INCOMPLETE",
+                observed_value="0 line items extracted",
+                expected_value=f"At least 1 line item matched against {len(po.line_items)} PO line(s)",
+                outcome=RuleOutcome.WARN,
+                reason=msg,
+            )
+        )
+        reasons.append(msg)
+        return DecisionResult(status=DecisionStatus.NEEDS_REVIEW, checks=checks, reasons=reasons)
+
     if po.line_items and invoice.line_items:
         abs_tol_cents = to_cents(tolerance.amount_variance_abs)
         line_issues: List[str] = []

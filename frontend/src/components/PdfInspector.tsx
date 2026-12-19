@@ -26,6 +26,7 @@ interface PdfInspectorProps {
   targetPage: number | null;
   activeEvidence: ActiveEvidenceRef | null;
   onClearEvidence: () => void;
+  accessibleTextLines?: string[];
 }
 
 export function PdfInspector({
@@ -34,6 +35,7 @@ export function PdfInspector({
   targetPage,
   activeEvidence,
   onClearEvidence,
+  accessibleTextLines = [],
 }: PdfInspectorProps) {
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -43,6 +45,7 @@ export function PdfInspector({
   const [pageNumber, setPageNumber] = useState(1);
   const [scale, setScale] = useState(1.0);
   const [fitToWidth, setFitToWidth] = useState(true);
+  const [showTextAlt, setShowTextAlt] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
@@ -226,6 +229,7 @@ export function PdfInspector({
             type="button"
             className="pdf-fit-btn"
             onClick={() => {
+              setShowTextAlt(false);
               setFitToWidth(true);
               setRenderTick((t) => t + 1);
             }}
@@ -236,6 +240,22 @@ export function PdfInspector({
               Fit width
             </span>
           </button>
+          {accessibleTextLines.length > 0 && (
+            <button
+              type="button"
+              className="pdf-fit-btn"
+              aria-pressed={showTextAlt}
+              onClick={() => setShowTextAlt((v) => !v)}
+              title="Toggle accessible extracted text alternative"
+              style={
+                showTextAlt
+                  ? { background: 'var(--color-text-primary)', color: '#FFFFFF', borderColor: 'var(--color-text-primary)' }
+                  : undefined
+              }
+            >
+              {showTextAlt ? 'PDF' : 'Text'}
+            </button>
+          )}
         </div>
       </div>
 
@@ -259,43 +279,68 @@ export function PdfInspector({
       )}
 
       <div className="pdf-viewport" ref={viewportRef}>
-        {loading && (
-          <div className="state-center">
-            <p className="state-desc">Loading document…</p>
+        {showTextAlt ? (
+          <div
+            role="region"
+            aria-label="Accessible extracted invoice text"
+            style={{
+              width: '100%',
+              background: '#FFFFFF',
+              border: '1px solid var(--color-border)',
+              borderRadius: 8,
+              padding: 16,
+              fontSize: 13,
+              lineHeight: 1.6,
+              color: 'var(--color-text-primary)',
+            }}
+          >
+            {accessibleTextLines.map((ln, idx) => (
+              <div key={idx} style={{ padding: '4px 0', borderBottom: '1px solid var(--color-surface-selected)' }}>
+                {ln}
+              </div>
+            ))}
           </div>
-        )}
-        {error && !loading && (
-          <div className="state-center">
-            <AlertCircle size={22} strokeWidth={1.65} color="var(--color-rejected)" />
-            <p className="state-title">Unable to display PDF</p>
-            <p className="state-desc">{error}</p>
-            <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-              <button
-                type="button"
-                className="btn-secondary"
-                onClick={() => setReloadNonce((n) => n + 1)}
-              >
-                Retry
-              </button>
-              <a
-                href={documentUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="btn-secondary"
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 5, textDecoration: 'none' }}
-              >
-                Open PDF
-                <ExternalLink size={13} strokeWidth={1.75} />
-              </a>
+        ) : (
+          <>
+            {loading && (
+              <div className="state-center">
+                <p className="state-desc">Loading document…</p>
+              </div>
+            )}
+            {error && !loading && (
+              <div className="state-center">
+                <AlertCircle size={22} strokeWidth={1.65} color="var(--color-rejected)" />
+                <p className="state-title">Unable to display PDF</p>
+                <p className="state-desc">{error}</p>
+                <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={() => setReloadNonce((n) => n + 1)}
+                  >
+                    Retry
+                  </button>
+                  <a
+                    href={documentUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn-secondary"
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 5, textDecoration: 'none' }}
+                  >
+                    Open PDF
+                    <ExternalLink size={13} strokeWidth={1.75} />
+                  </a>
+                </div>
+              </div>
+            )}
+            <div
+              className="pdf-canvas-wrap"
+              style={{ display: loading || error ? 'none' : 'block' }}
+            >
+              <canvas ref={canvasRef} aria-label={`Page ${pageNumber} of ${fileName}`} />
             </div>
-          </div>
+          </>
         )}
-        <div
-          className="pdf-canvas-wrap"
-          style={{ display: loading || error ? 'none' : 'block' }}
-        >
-          <canvas ref={canvasRef} />
-        </div>
       </div>
     </div>
   );

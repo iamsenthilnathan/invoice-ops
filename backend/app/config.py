@@ -1,6 +1,13 @@
 from dataclasses import dataclass
 from decimal import Decimal
 import os
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+# Automatically load backend/.env without overriding explicit environment variables
+_BACKEND_ENV = Path(__file__).resolve().parent.parent / ".env"
+load_dotenv(dotenv_path=_BACKEND_ENV, override=False)
 
 
 @dataclass(frozen=True)

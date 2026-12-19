@@ -1,10 +1,11 @@
 import { ArrowRight, Info } from 'lucide-react';
-import type { DashboardSummary } from '../types/api';
+import type { DashboardSummary, RunSummary } from '../types/api';
 import { formatDuration, formatMoney, formatRuleName } from '../utils/format';
 import type { InboxFilter } from './DecisionInbox';
 
 interface OverviewViewProps {
   summary: DashboardSummary | null;
+  runs: RunSummary[];
   loading: boolean;
   error: string | null;
   onNavigateInbox: (filter: InboxFilter) => void;
@@ -13,6 +14,7 @@ interface OverviewViewProps {
 
 export function OverviewView({
   summary,
+  runs,
   loading,
   error,
   onNavigateInbox,
@@ -45,6 +47,13 @@ export function OverviewView({
   const currencyEntries = Object.entries(summary.approved_value_by_currency_cents);
   const reviewReasons = Object.entries(summary.review_reasons_breakdown).sort((a, b) => b[1] - a[1]);
   const autoPct = `${(summary.automatic_decision_rate * 100).toFixed(1)}%`;
+
+  const withAiCount = runs.filter(
+    (r) => r.extraction_method && (r.extraction_method.includes('HYBRID') || r.extraction_method.includes('LLM')),
+  ).length;
+  const withoutAiCount = runs.filter(
+    (r) => r.extraction_method && !r.extraction_method.includes('HYBRID') && !r.extraction_method.includes('LLM'),
+  ).length;
 
   return (
     <section className="page-panel" aria-label="Operational overview">
@@ -192,13 +201,25 @@ export function OverviewView({
 
             <div className="section-card">
               <div className="section-card-header">
-                <h2 className="section-card-title">Processing performance</h2>
+                <h2 className="section-card-title">Automation performance</h2>
               </div>
               <div className="section-card-body">
                 <div className="ledger-rows">
                   <div className="ledger-row">
                     <span className="ledger-label">Automatic decision rate</span>
                     <span className="ledger-value">{autoPct}</span>
+                  </div>
+                  <div className="ledger-row">
+                    <span className="ledger-label">Processed without AI assistance</span>
+                    <span className="ledger-value">{withoutAiCount}</span>
+                  </div>
+                  <div className="ledger-row">
+                    <span className="ledger-label">Required AI assistance</span>
+                    <span className="ledger-value">{withAiCount}</span>
+                  </div>
+                  <div className="ledger-row">
+                    <span className="ledger-label">Requiring human review</span>
+                    <span className="ledger-value">{summary.needs_review_count}</span>
                   </div>
                   <div className="ledger-row">
                     <span className="ledger-label">Median processing duration</span>

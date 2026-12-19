@@ -52,4 +52,5 @@ class ExtractedInvoice(BaseModel):
     line_items: List[InvoiceLineItem] = Field(default_factory=list)
     overall_confidence: Decimal = Field(default=Decimal("0.0"), ge=Decimal("0.0"), le=Decimal("1.0"))
     extraction_method: Optional[str] = None  # PDF_TEXT | OCR | MIXED | LLM | DETERMINISTIC_FALLBACK
+    line_items_expected: bool = False
     warnings: List[str] = Field(default_factory=list)

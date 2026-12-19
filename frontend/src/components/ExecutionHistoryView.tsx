@@ -3,8 +3,9 @@ import { Activity, ChevronDown, ChevronRight } from 'lucide-react';
 import { api } from '../services/api';
 import type { RunDetail, RunSummary } from '../types/api';
 import {
+  collapseStageEvents,
+  describeExtractionMethod,
   formatDuration,
-  formatFriendlyStage,
   formatShortTime,
   formatStatusLabel,
 } from '../utils/format';
@@ -131,14 +132,19 @@ export function ExecutionHistoryView({ runs, onOpenWorkspace }: ExecutionHistory
                     </div>
                   )}
 
+                  <p style={{ margin: '0 0 14px', fontSize: 12.5, color: 'var(--color-text-secondary)' }}>
+                    {describeExtractionMethod(detail.extraction_method).summary}
+                  </p>
+
                   <div className="timeline">
-                    {detail.events.map((ev) => (
-                      <div className="timeline-item" key={ev.id}>
+                    {collapseStageEvents(detail.events).map((ev) => (
+                      <div className="timeline-item" key={ev.label}>
                         <span className={`timeline-dot ${ev.status.toLowerCase()}`} aria-hidden="true" />
                         <div className="timeline-body">
                           <div className="timeline-top">
-                            <span className="timeline-stage">{formatFriendlyStage(ev.stage)}</span>
+                            <span className="timeline-stage">{ev.label}</span>
                             <span className="timeline-meta">
+                              {ev.status === 'FAILED' ? 'Failed · ' : ''}
                               {ev.duration_ms !== null ? `${formatDuration(ev.duration_ms)} · ` : ''}
                               {formatShortTime(ev.created_at)}
                             </span>

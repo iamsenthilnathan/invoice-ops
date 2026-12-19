@@ -36,8 +36,80 @@ export const FRIENDLY_STAGE_LABELS: Record<string, string> = {
   'Matching purchase order': 'Finding the purchase order',
   'Checking duplicates': 'Checking for duplicates',
   'Applying business rules': 'Checking against purchase requirements',
+  VALIDATION: 'Checking against purchase requirements',
   'Recording decision': 'Recording the decision',
 };
+
+export interface ConsolidatedStage {
+  stage: string;
+  label: string;
+  status: 'COMPLETED' | 'FAILED' | 'STARTED';
+  message: string | null;
+  duration_ms: number | null;
+  created_at: string;
+}
+
+export function collapseStageEvents(
+  events: { id: number; stage: string; status: 'STARTED' | 'COMPLETED' | 'FAILED'; message: string | null; duration_ms: number | null; created_at: string }[],
+): ConsolidatedStage[] {
+  const byKey = new Map<string, ConsolidatedStage>();
+  const order: string[] = [];
+  for (const ev of events) {
+    const label = formatFriendlyStage(ev.stage);
+    const existing = byKey.get(label);
+    if (!existing) {
+      order.push(label);
+      byKey.set(label, {
+        stage: ev.stage,
+        label,
+        status: ev.status,
+        message: ev.message,
+        duration_ms: ev.duration_ms,
+        created_at: ev.created_at,
+      });
+    } else if (ev.status === 'COMPLETED' || ev.status === 'FAILED' || existing.status === 'STARTED') {
+      byKey.set(label, {
+        stage: ev.stage,
+        label,
+        status: ev.status,
+        message: ev.message ?? existing.message,
+        duration_ms: ev.duration_ms ?? existing.duration_ms,
+        created_at: ev.created_at,
+      });
+    }
+  }
+  return order.map((k) => byKey.get(k)!);
+}
+
+export function describeExtractionMethod(method: string | null | undefined): {
+  usedAi: boolean;
+  summary: string;
+} {
+  if (!method) return { usedAi: false, summary: 'Standard document reading' };
+  const upper = method.toUpperCase();
+  if (upper.includes('HYBRID') || upper.includes('LLM')) {
+    return {
+      usedAi: true,
+      summary: 'Additional document interpretation was required.',
+    };
+  }
+  if (upper.includes('MIXED')) {
+    return {
+      usedAi: false,
+      summary: 'Standard reading with scanned-page recognition (no AI assistance needed).',
+    };
+  }
+  if (upper.includes('OCR')) {
+    return {
+      usedAi: false,
+      summary: 'Scanned-page text recognition (no AI assistance needed).',
+    };
+  }
+  return {
+    usedAi: false,
+    summary: 'Processed directly from digital PDF text (no AI assistance needed).',
+  };
+}
 
 export function formatFriendlyStage(stage: string): string {
   return FRIENDLY_STAGE_LABELS[stage] ?? stage;

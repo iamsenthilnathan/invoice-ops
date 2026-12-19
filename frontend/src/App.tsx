@@ -208,6 +208,7 @@ export default function App() {
         ) : activeRoute === 'overview' ? (
           <OverviewView
             summary={summary}
+            runs={runs}
             loading={listLoading}
             error={listError}
             onNavigateInbox={(inboxFilter) => {

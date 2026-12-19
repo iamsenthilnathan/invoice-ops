@@ -56,6 +56,14 @@ export const api = {
     return fetchJson<DashboardSummary>('/api/dashboard/summary');
   },
 
+  listSamples(): Promise<{ file_name: string; label: string; description: string }[]> {
+    return fetchJson<{ file_name: string; label: string; description: string }[]>('/api/samples');
+  },
+
+  getSampleDownloadUrl(fileName: string): string {
+    return `${API_BASE}/api/samples/${encodeURIComponent(fileName)}`;
+  },
+
   async uploadInvoice(file: File): Promise<{ run_id: number; status: string }> {
     const formData = new FormData();
     formData.append('file', file);

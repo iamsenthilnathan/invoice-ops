@@ -13,8 +13,9 @@ import { api } from '../services/api';
 import type { ExtractedField, RunDetail } from '../types/api';
 import { buildStructuredDiscrepancies } from '../utils/discrepancies';
 import {
+  collapseStageEvents,
+  describeExtractionMethod,
   formatDuration,
-  formatFriendlyStage,
   formatHumanMoneyInText,
   formatMoney,
   formatPassRuleName,
@@ -61,6 +62,7 @@ export function DecisionWorkspace({
   onRetry,
 }: DecisionWorkspaceProps) {
   const splitRef = useRef<HTMLDivElement | null>(null);
+  const [viewMode, setViewMode] = useState<'decision' | 'document'>('decision');
   const [leftPct, setLeftPct] = useState(44);
   const [dragging, setDragging] = useState(false);
 
@@ -146,6 +148,8 @@ export function DecisionWorkspace({
 
   const discrepancies = buildStructuredDiscrepancies(run.validation_results);
   const passedChecks = run.validation_results.filter((c) => c.outcome === 'PASS');
+  const consolidatedStages = collapseStageEvents(run.events);
+  const extractionDesc = describeExtractionMethod(run.extraction_method);
   const subtitle = getHeaderSubtitle(run, discrepancies.length);
   const statusCls = run.status.toLowerCase();
   const isApproved = run.status === 'APPROVED';
@@ -227,6 +231,42 @@ export function DecisionWorkspace({
           <div className="decision-header-right">
             <div className="decision-amount">{formatMoney(run.total_amount_cents, cur)}</div>
             <div className="decision-amount-sub">{cur} invoice amount</div>
+            <div
+              role="group"
+              aria-label="Inspection mode"
+              style={{
+                display: 'inline-flex',
+                marginTop: 8,
+                padding: 2,
+                borderRadius: 8,
+                background: 'var(--color-surface-subtle)',
+                border: '1px solid var(--color-border)',
+                gap: 2,
+              }}
+            >
+              <button
+                type="button"
+                className={`tab-btn ${viewMode === 'decision' ? 'active' : ''}`}
+                aria-pressed={viewMode === 'decision'}
+                onClick={() => {
+                  setViewMode('decision');
+                  setLeftPct(44);
+                }}
+              >
+                Decision view
+              </button>
+              <button
+                type="button"
+                className={`tab-btn ${viewMode === 'document' ? 'active' : ''}`}
+                aria-pressed={viewMode === 'document'}
+                onClick={() => {
+                  setViewMode('document');
+                  setLeftPct(66);
+                }}
+              >
+                Document view
+              </button>
+            </div>
           </div>
         </div>
       </header>
@@ -240,6 +280,9 @@ export function DecisionWorkspace({
             targetPage={targetPage}
             activeEvidence={activeEvidence}
             onClearEvidence={() => setActiveEvidence(null)}
+            accessibleTextLines={evidenceFields.map(
+              ({ label, field }) => `${label}: ${field.value ?? 'Not found'}${field.evidence ? ` — "${field.evidence}"` : ''}`,
+            )}
           />
         </div>
 
@@ -276,8 +319,13 @@ export function DecisionWorkspace({
                     className={`discrepancy-item ${item.severity === 'fail' ? 'fail' : ''}`}
                   >
                     <h4 className="discrepancy-title">{item.title}</h4>
+                    {item.summary && (
+                      <p className="discrepancy-context" style={{ color: 'var(--color-text-primary)', marginBottom: 4 }}>
+                        {item.summary}
+                      </p>
+                    )}
                     {item.context && <p className="discrepancy-context">{item.context}</p>}
-                    {item.description && (
+                    {item.description && !item.summary && (
                       <p className="discrepancy-context" style={{ color: 'var(--color-text-primary)' }}>
                         {item.description}
                       </p>
@@ -309,7 +357,29 @@ export function DecisionWorkspace({
                             </div>
                           </div>
                         )}
+                        {item.compareRatio && (
+                          <div style={{ gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: 4, marginTop: 2 }} aria-hidden="true">
+                            <div style={{ height: 5, borderRadius: 99, background: 'var(--color-border)', overflow: 'hidden' }}>
+                              <div style={{ height: '100%', width: `${item.compareRatio.expectedPct}%`, background: 'var(--color-text-secondary)', borderRadius: 99 }} />
+                            </div>
+                            <div style={{ height: 5, borderRadius: 99, background: 'var(--color-border)', overflow: 'hidden' }}>
+                              <div
+                                style={{
+                                  height: '100%',
+                                  width: `${item.compareRatio.observedPct}%`,
+                                  background: item.severity === 'fail' ? 'var(--color-rejected)' : 'var(--color-review-accent)',
+                                  borderRadius: 99,
+                                }}
+                              />
+                            </div>
+                          </div>
+                        )}
                       </div>
+                    )}
+                    {item.nextStep && (
+                      <p style={{ margin: '8px 0 0', fontSize: 12.5, color: 'var(--color-text-secondary)' }}>
+                        <strong>Next step:</strong> {item.nextStep}
+                      </p>
                     )}
                   </div>
                 ))}
@@ -558,31 +628,36 @@ export function DecisionWorkspace({
                   <h3 className="ev-section-title">Execution history</h3>
                 </span>
                 <span className="ev-section-meta">
-                  {run.events.length} events
-                  {run.duration_ms !== null ? ` · ${run.duration_ms} ms` : ''}
+                  {consolidatedStages.length} stages
+                  {run.duration_ms !== null ? ` · ${formatDuration(run.duration_ms)}` : ''}
                 </span>
               </button>
 
               {historyOpen && (
-                <div className="timeline">
-                  {run.events.map((ev) => (
-                    <div className="timeline-item" key={ev.id}>
-                      <span
-                        className={`timeline-dot ${ev.status.toLowerCase()}`}
-                        aria-hidden="true"
-                      />
-                      <div className="timeline-body">
-                        <div className="timeline-top">
-                          <span className="timeline-stage">{formatFriendlyStage(ev.stage)}</span>
-                          <span className="timeline-meta">
-                            {ev.duration_ms !== null ? `${formatDuration(ev.duration_ms)} · ` : ''}
-                            {formatShortTime(ev.created_at)}
-                          </span>
+                <div>
+                  <p style={{ margin: '8px 0 12px', fontSize: 12.5, color: 'var(--color-text-secondary)' }}>
+                    {extractionDesc.summary}
+                  </p>
+                  <div className="timeline">
+                    {consolidatedStages.map((ev) => (
+                      <div className="timeline-item" key={ev.label}>
+                        <span
+                          className={`timeline-dot ${ev.status.toLowerCase()}`}
+                          aria-hidden="true"
+                        />
+                        <div className="timeline-body">
+                          <div className="timeline-top">
+                            <span className="timeline-stage">{ev.label}</span>
+                            <span className="timeline-meta">
+                              {ev.duration_ms !== null ? `${formatDuration(ev.duration_ms)} · ` : ''}
+                              {formatShortTime(ev.created_at)}
+                            </span>
+                          </div>
+                          {ev.message && <div className="timeline-msg">{ev.message}</div>}
                         </div>
-                        {ev.message && <div className="timeline-msg">{ev.message}</div>}
                       </div>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
                 </div>
               )}
             </section>

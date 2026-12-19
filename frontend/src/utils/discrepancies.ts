@@ -4,6 +4,7 @@ import { formatRuleName } from './format';
 export interface StructuredDiscrepancy {
   id: string;
   title: string;
+  summary?: string;
   context?: string;
   severity: 'warn' | 'fail';
   expectedLabel?: string;
@@ -13,6 +14,8 @@ export interface StructuredDiscrepancy {
   diffLabel?: string;
   diffValue?: string;
   description?: string;
+  nextStep?: string;
+  compareRatio?: { expectedPct: number; observedPct: number };
   ruleCode: string;
 }
 
@@ -31,9 +34,18 @@ function formatPercentDiff(expected: number, observed: number): string | null {
   return `${sign}${Math.abs(rounded)}%`;
 }
 
+function makeRatio(expected: number, observed: number): { expectedPct: number; observedPct: number } | undefined {
+  const maxVal = Math.max(expected, observed);
+  if (!Number.isFinite(maxVal) || maxVal <= 0) return undefined;
+  return {
+    expectedPct: Math.max(4, Math.min(100, (expected / maxVal) * 100)),
+    observedPct: Math.max(4, Math.min(100, (observed / maxVal) * 100)),
+  };
+}
+
 /**
- * Parse real backend validation outcomes into structured, human-readable
- * discrepancy cards. Never fabricates values or hardcodes fixture data.
+ * Parse real backend validation outcomes into deterministic, plain-language,
+ * evidence-grounded discrepancy cards. Never invokes an LLM or invents facts.
  */
 export function buildStructuredDiscrepancies(
   validationResults: ValidationOutcome[],
@@ -49,61 +61,85 @@ export function buildStructuredDiscrepancies(
       const segments = stripped.split(/;\s*/).filter(Boolean);
       for (let i = 0; i < segments.length; i++) {
         const seg = segments[i];
-        // Quantity exceeds PO quantity
         const mQty = seg.match(/'([^']+)':\s*quantity\s+([\d.]+)\s+exceeds\s+PO\s+quantity\s+([\d.]+)/i);
         if (mQty) {
           const [, itemName, invQtyRaw, poQtyRaw] = mQty;
           const invQty = Number(invQtyRaw);
           const poQty = Number(poQtyRaw);
+          const delta = invQty - poQty;
           const pct = formatPercentDiff(poQty, invQty);
           out.push({
             id: `${check.rule_evaluated}-qty-${i}`,
             title: 'Quantity exceeds purchase order',
+            summary: `The supplier billed for ${delta} additional ${delta === 1 ? 'unit' : 'units'}.`,
             context: itemName,
             severity,
-            expectedLabel: 'Expected',
+            expectedLabel: 'Ordered',
             expectedValue: `${poQtyRaw} units`,
             observedLabel: 'Invoiced',
             observedValue: `${invQtyRaw} units`,
             diffLabel: 'Difference',
-            diffValue: pct ?? `${invQty - poQty > 0 ? '+' : ''}${invQty - poQty} units`,
+            diffValue: pct ? `${delta > 0 ? '+' : ''}${delta} (${pct})` : `${delta > 0 ? '+' : ''}${delta} units`,
+            nextStep: 'Confirm whether the additional units were authorized before proceeding.',
+            compareRatio: makeRatio(poQty, invQty),
             ruleCode: check.rule_evaluated,
           });
           continue;
         }
 
-        // Unit price differs from PO price
         const mPrice = seg.match(/'([^']+)':\s*unit price\s+([$€£₹]?[\d,.]+)\s+differs from PO price\s+([$€£₹]?[\d,.]+)/i);
         if (mPrice) {
           const [, itemName, invPriceRaw, poPriceRaw] = mPrice;
           const invPrice = parseMoney(invPriceRaw);
           const poPrice = parseMoney(poPriceRaw);
           const pct = invPrice !== null && poPrice !== null ? formatPercentDiff(poPrice, invPrice) : null;
+          const summary =
+            invPrice !== null && poPrice !== null
+              ? invPrice < poPrice
+                ? `The unit price is lower than the agreed purchase order rate.`
+                : `The unit price is higher than the agreed purchase order rate.`
+              : undefined;
           out.push({
             id: `${check.rule_evaluated}-price-${i}`,
             title: 'Unit price differs from purchase order',
+            summary,
             context: itemName,
             severity,
-            expectedLabel: 'Expected',
+            expectedLabel: 'Agreed PO rate',
             expectedValue: poPriceRaw,
-            observedLabel: 'Invoiced',
+            observedLabel: 'Invoiced rate',
             observedValue: invPriceRaw,
             diffLabel: 'Difference',
             diffValue: pct ?? 'Unavailable',
+            nextStep: 'Verify whether the revised unit price reflects an agreed contract change or credit.',
+            compareRatio: invPrice !== null && poPrice !== null ? makeRatio(poPrice, invPrice) : undefined,
             ruleCode: check.rule_evaluated,
           });
           continue;
         }
 
-        // Generic line-item issue
         out.push({
           id: `${check.rule_evaluated}-${i}`,
           title: 'Line-item discrepancy',
           description: seg,
+          nextStep: 'Compare the invoice line item against the matched purchase order.',
           severity,
           ruleCode: check.rule_evaluated,
         });
       }
+      continue;
+    }
+
+    if (check.rule_evaluated === 'LINE_ITEM_EXTRACTION_INCOMPLETE') {
+      out.push({
+        id: check.rule_evaluated,
+        title: 'Line items could not be fully read',
+        summary: 'The invoice contains a line-item table, so automatic approval was paused for safety.',
+        description: check.reason,
+        nextStep: 'Inspect the source document table and verify quantities and unit prices manually.',
+        severity,
+        ruleCode: check.rule_evaluated,
+      });
       continue;
     }
 
@@ -118,6 +154,7 @@ export function buildStructuredDiscrepancies(
       out.push({
         id: check.rule_evaluated,
         title: formatRuleName(check.rule_evaluated),
+        summary: 'This invoice would exceed the remaining authorized balance on the purchase order.',
         severity,
         expectedLabel: 'Available',
         expectedValue: check.expected_value.replace(/^<=\s*/, '≤ '),
@@ -125,6 +162,43 @@ export function buildStructuredDiscrepancies(
         observedValue: check.observed_value,
         diffLabel: 'Over balance',
         diffValue: diffStr,
+        nextStep: 'Check whether the purchase order requires an authorized amendment.',
+        compareRatio: invVal !== null && availVal !== null ? makeRatio(availVal, invVal) : undefined,
+        ruleCode: check.rule_evaluated,
+      });
+      continue;
+    }
+
+    if (check.rule_evaluated === 'CRITICAL_FIELDS_EXTRACTION') {
+      const hasPoMissing = check.observed_value.toLowerCase().includes('po_number');
+      const hasConflict = check.observed_value.toLowerCase().includes('ambiguous');
+      out.push({
+        id: check.rule_evaluated,
+        title: hasConflict ? 'Conflicting or uncertain information' : 'Required information missing',
+        summary: hasPoMissing
+          ? 'No unambiguous purchase order reference could be confirmed from the invoice.'
+          : 'One or more required fields could not be reliably verified.',
+        description: check.reason,
+        nextStep: hasPoMissing
+          ? 'Request the purchase order reference from the supplier.'
+          : 'Inspect the source page and confirm the flagged invoice details.',
+        severity,
+        ruleCode: check.rule_evaluated,
+      });
+      continue;
+    }
+
+    if (check.rule_evaluated === 'DUPLICATE_FILE_CHECK' || check.rule_evaluated === 'DUPLICATE_INVOICE_NUMBER_CHECK') {
+      out.push({
+        id: check.rule_evaluated,
+        title: formatRuleName(check.rule_evaluated),
+        summary:
+          check.rule_evaluated === 'DUPLICATE_FILE_CHECK'
+            ? 'An identical invoice document has already been processed.'
+            : 'Another invoice with the same supplier and invoice number exists with different values.',
+        description: check.reason,
+        nextStep: 'Inspect the previously processed invoice before taking further action.',
+        severity,
         ruleCode: check.rule_evaluated,
       });
       continue;
@@ -134,13 +208,15 @@ export function buildStructuredDiscrepancies(
       out.push({
         id: check.rule_evaluated,
         title: formatRuleName(check.rule_evaluated),
+        summary: 'The invoice total does not match the sum of subtotal, tax, and discount.',
         severity,
-        expectedLabel: 'Expected total',
+        expectedLabel: 'Calculated total',
         expectedValue: check.expected_value,
         observedLabel: 'Invoiced total',
         observedValue: check.observed_value,
         diffLabel: 'Status',
         diffValue: 'Mismatch',
+        nextStep: 'Verify subtotal, tax, and discount lines against the source PDF.',
         ruleCode: check.rule_evaluated,
       });
       continue;
@@ -150,6 +226,7 @@ export function buildStructuredDiscrepancies(
       out.push({
         id: check.rule_evaluated,
         title: formatRuleName(check.rule_evaluated),
+        summary: 'The invoice currency differs from the matched purchase order currency.',
         severity,
         expectedLabel: 'PO currency',
         expectedValue: check.expected_value,
@@ -157,21 +234,22 @@ export function buildStructuredDiscrepancies(
         observedValue: check.observed_value,
         diffLabel: 'Status',
         diffValue: 'Mismatch',
+        nextStep: 'Return the invoice to the supplier to reissue in the authorized PO currency.',
         ruleCode: check.rule_evaluated,
       });
       continue;
     }
 
-    // Default structured card for duplicate, missing fields, closed PO, vendor mismatch, etc.
     out.push({
       id: check.rule_evaluated,
       title: formatRuleName(check.rule_evaluated),
       description: check.reason,
-      severity,
       expectedLabel: check.expected_value !== check.observed_value ? 'Expected' : undefined,
       expectedValue: check.expected_value !== check.observed_value ? check.expected_value : undefined,
       observedLabel: check.expected_value !== check.observed_value ? 'Observed' : undefined,
       observedValue: check.expected_value !== check.observed_value ? check.observed_value : undefined,
+      nextStep: 'Review the supporting evidence before taking further action.',
+      severity,
       ruleCode: check.rule_evaluated,
     });
   }

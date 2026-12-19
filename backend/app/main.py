@@ -1,12 +1,15 @@
 import os
 import statistics
+import time
+from collections import defaultdict, deque
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Dict, List, Optional
 
-from fastapi import BackgroundTasks, Depends, FastAPI, File, HTTPException, Query, UploadFile, status
+from fastapi import BackgroundTasks, Depends, FastAPI, File, HTTPException, Query, Request, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -38,6 +41,17 @@ from app.services.workflow import execute_invoice_workflow
 
 
 UPLOAD_DIR = Path(os.getenv("UPLOAD_DIR", str(Path(__file__).resolve().parent.parent / "uploads")))
+DEMO_DIR = Path(__file__).resolve().parent.parent / "demo_invoices"
+UPLOAD_RATE_LIMIT_PER_MIN = int(os.getenv("UPLOAD_RATE_LIMIT_PER_MIN", "15"))
+
+DEMO_SAMPLES = [
+    {"file_name": "demo_01_clean_approved.pdf", "label": "Clean invoice (Approved)", "description": "Standard digital invoice matching PO-2026-1001."},
+    {"file_name": "demo_02_quantity_discrepancy.pdf", "label": "Quantity discrepancy (Review)", "description": "Bills 4 units against a PO quantity of 2."},
+    {"file_name": "demo_03_duplicate.pdf", "label": "Duplicate invoice (Rejected)", "description": "Exact copy of demo_01 under a different filename."},
+    {"file_name": "demo_04_exceeds_po_balance.pdf", "label": "Exceeds PO balance (Rejected)", "description": "Requests $8,000.00 against remaining PO balance."},
+    {"file_name": "demo_05_scanned_ocr.pdf", "label": "Scanned invoice (OCR)", "description": "Image-only PDF processed via OCR fallback."},
+    {"file_name": "demo_06_unfamiliar_ai_assisted.pdf", "label": "Unfamiliar layout (AI-assisted)", "description": "Unlabeled statement exercising live hybrid Groq recovery."},
+]
 
 
 def _init_db(target_engine, session_factory: sessionmaker) -> None:
@@ -130,6 +144,14 @@ def create_app(
         finally:
             db.close()
 
+    upload_hits: Dict[str, deque] = defaultdict(deque)
+
+    @app.middleware("http")
+    async def security_headers(request: Request, call_next):
+        response = await call_next(request)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        return response
+
     @app.get("/api/health", response_model=HealthResponse, tags=["System"])
     def health(db: Session = Depends(get_session)):
         db.execute(text("SELECT 1"))
@@ -139,6 +161,25 @@ def create_app(
             llm_provider_configured=LLMInvoiceExtractor().is_configured,
         )
 
+    @app.get("/api/samples", tags=["Samples"])
+    def list_samples():
+        return [s for s in DEMO_SAMPLES if (DEMO_DIR / s["file_name"]).is_file()]
+
+    @app.get("/api/samples/{file_name}", tags=["Samples"])
+    def download_sample(file_name: str):
+        safe = Path(file_name).name
+        allowed = {s["file_name"] for s in DEMO_SAMPLES}
+        if safe not in allowed:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Sample invoice not found.")
+        path = DEMO_DIR / safe
+        if not path.is_file():
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Sample invoice file is missing.")
+        return FileResponse(
+            path=str(path),
+            media_type="application/pdf",
+            headers={"Content-Disposition": f'attachment; filename="{safe}"'},
+        )
+
     @app.post(
         "/api/invoices/upload",
         response_model=UploadResponse,
@@ -146,10 +187,24 @@ def create_app(
         tags=["Invoices"],
     )
     async def upload_invoice(
+        request: Request,
         background_tasks: BackgroundTasks,
         file: UploadFile = File(...),
         db: Session = Depends(get_session),
     ):
+        # Basic per-IP sliding-window upload rate limit for public demo protection
+        client_ip = request.client.host if request.client else "unknown"
+        now = time.monotonic()
+        bucket = upload_hits[client_ip]
+        while bucket and now - bucket[0] > 60.0:
+            bucket.popleft()
+        if len(bucket) >= UPLOAD_RATE_LIMIT_PER_MIN:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Upload rate limit exceeded. Please wait a minute before uploading again.",
+            )
+        bucket.append(now)
+
         raw_bytes = await file.read()
         file_name = file.filename or "upload.pdf"
 
@@ -393,6 +448,13 @@ def create_app(
             automatic_decision_rate=auto_rate,
             review_reasons_breakdown=review_breakdown,
         )
+
+    # Serve built React SPA when deployed as a single container
+    static_dir = Path(os.getenv("STATIC_DIR", str(Path(__file__).resolve().parent.parent.parent / "frontend" / "dist")))
+    if static_dir.is_dir():
+        import mimetypes
+        mimetypes.add_type("application/javascript", ".mjs")
+        app.mount("/", StaticFiles(directory=str(static_dir), html=True), name="static")
 
     return app
 

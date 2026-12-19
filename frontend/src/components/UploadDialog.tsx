@@ -21,6 +21,12 @@ export function UploadDialog({ open, onClose, onUploadAccepted }: UploadDialogPr
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [samples, setSamples] = useState<{ file_name: string; label: string; description: string }[]>([]);
+
+  useEffect(() => {
+    if (!open) return;
+    api.listSamples().then(setSamples).catch(() => setSamples([]));
+  }, [open]);
 
   // Focus management & Escape dismissal
   useEffect(() => {
@@ -225,6 +231,35 @@ export function UploadDialog({ open, onClose, onUploadAccepted }: UploadDialogPr
             <div className="inline-error-banner" role="alert">
               <AlertCircle size={16} strokeWidth={1.85} style={{ flexShrink: 0, marginTop: 1 }} />
               <span>{error}</span>
+            </div>
+          )}
+
+          {samples.length > 0 && (
+            <div style={{ borderTop: '1px solid var(--color-border)', paddingTop: 12 }}>
+              <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--color-text-secondary)', marginBottom: 6 }}>
+                Synthetic sample invoices (for demo only — do not upload confidential files)
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                {samples.map((s) => (
+                  <a
+                    key={s.file_name}
+                    href={api.getSampleDownloadUrl(s.file_name)}
+                    download={s.file_name}
+                    title={s.description}
+                    style={{
+                      fontSize: 11.5,
+                      color: 'var(--color-text-primary)',
+                      background: 'var(--color-surface-subtle)',
+                      border: '1px solid var(--color-border)',
+                      borderRadius: 6,
+                      padding: '3px 8px',
+                      textDecoration: 'none',
+                    }}
+                  >
+                    {s.label}
+                  </a>
+                ))}
+              </div>
             </div>
           )}
         </div>
