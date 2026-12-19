@@ -19,6 +19,8 @@ services:
         value: "100"
       - key: PUBLIC_DEMO_MODE
         value: "true"
+      - key: OCR_DPI
+        value: "150"
       - key: DATABASE_URL
         value: sqlite:////tmp/invoice_to_decision.db
       - key: UPLOAD_DIR

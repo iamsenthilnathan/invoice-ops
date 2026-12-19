@@ -1,3 +1,4 @@
+import os
 from dataclasses import dataclass
 from typing import List, Optional
 
@@ -27,11 +28,19 @@ def _get_ocr_engine():
     if _OCR_ENGINE is None:
         from rapidocr_onnxruntime import RapidOCR
 
-        _OCR_ENGINE = RapidOCR()
+        _OCR_ENGINE = RapidOCR(
+            det_use_cuda=False,
+            cls_use_cuda=False,
+            rec_use_cuda=False,
+            use_cls=False,
+            intra_op_num_threads=1,
+            inter_op_num_threads=1,
+            det_limit_side_len=960,
+        )
     return _OCR_ENGINE
 
 
-def _run_ocr_on_page(page: pymupdf.Page, dpi: int = 200) -> str:
+def _run_ocr_on_page(page: pymupdf.Page, dpi: int = 150) -> str:
     """Rasterize a PyMuPDF page to PNG bytes and run RapidOCR."""
     ocr = _get_ocr_engine()
     pix = page.get_pixmap(dpi=dpi, colorspace=pymupdf.csRGB)
@@ -68,13 +77,14 @@ def _run_ocr_on_page(page: pymupdf.Page, dpi: int = 200) -> str:
 def extract_text_from_pdf(
     pdf_bytes: bytes,
     min_native_chars: int = 40,
-    ocr_dpi: int = 200,
+    ocr_dpi: Optional[int] = None,
 ) -> TextExtractionResult:
     """
     Extract text page-by-page using PyMuPDF.
     For pages with sparse/no native text (scanned pages), fall back to OCR.
     Supports mixed native-text and scanned PDFs seamlessly.
     """
+    resolved_dpi = ocr_dpi if ocr_dpi is not None else int(os.getenv("OCR_DPI", "150"))
     doc = pymupdf.open(stream=pdf_bytes, filetype="pdf")
     pages: List[PageText] = []
     methods_used = set()
@@ -97,7 +107,7 @@ def extract_text_from_pdf(
                 )
                 methods_used.add("PDF_TEXT")
             else:
-                ocr_text = _run_ocr_on_page(page, dpi=ocr_dpi).strip()
+                ocr_text = _run_ocr_on_page(page, dpi=resolved_dpi).strip()
                 pages.append(
                     PageText(
                         page_number=page_num,

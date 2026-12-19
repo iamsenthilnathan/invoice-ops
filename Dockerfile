@@ -12,6 +12,10 @@ WORKDIR /app
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
+    OMP_NUM_THREADS=1 \
+    OPENBLAS_NUM_THREADS=1 \
+    MKL_NUM_THREADS=1 \
+    OCR_DPI=150 \
     DATABASE_URL=sqlite:////data/invoice_to_decision.db \
     UPLOAD_DIR=/data/uploads \
     STATIC_DIR=/app/frontend/dist
