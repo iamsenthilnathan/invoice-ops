@@ -21,6 +21,8 @@ services:
         value: "true"
       - key: OCR_DPI
         value: "150"
+      - key: OCR_ENGINE
+        value: "tesseract"
       - key: DATABASE_URL
         value: sqlite:////tmp/invoice_to_decision.db
       - key: UPLOAD_DIR

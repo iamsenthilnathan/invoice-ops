@@ -16,12 +16,13 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     OPENBLAS_NUM_THREADS=1 \
     MKL_NUM_THREADS=1 \
     OCR_DPI=150 \
+    OCR_ENGINE=tesseract \
     DATABASE_URL=sqlite:////data/invoice_to_decision.db \
     UPLOAD_DIR=/data/uploads \
     STATIC_DIR=/app/frontend/dist
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    libglib2.0-0 libgomp1 libgl1 libxcb1 libsm6 libxext6 libxrender1 \
+    tesseract-ocr tesseract-ocr-eng libglib2.0-0 libgomp1 libgl1 libxcb1 libsm6 libxext6 libxrender1 \
     && rm -rf /var/lib/apt/lists/*
 
 COPY backend/requirements.txt ./backend/requirements.txt
