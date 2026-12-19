@@ -1,0 +1,26 @@
+{
+  "consoleErrors": [],
+  "pageErrors": [],
+  "netErrors": [
+    "net::ERR_ABORTED (Fetch)"
+  ],
+  "axeResult": {
+    "ok": true,
+    "violations": [
+      {
+        "id": "aria-required-attr",
+        "impact": "critical",
+        "count": 1,
+        "help": "Required ARIA attributes must be provided"
+      },
+      {
+        "id": "color-contrast",
+        "impact": "serious",
+        "count": 10,
+        "help": "Elements must meet minimum color contrast ratio thresholds"
+      }
+    ],
+    "passes": 38,
+    "incomplete": 2
+  }
+}
