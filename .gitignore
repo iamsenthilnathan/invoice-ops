@@ -1,0 +1,25 @@
+# Secrets & environment
+.env
+.env.*
+*.pem
+*.key
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+backend/.venv/
+
+# Databases & uploaded runtime files
+*.db
+*.db-shm
+*.db-wal
+backend/uploads/
+
+# Node / Vite
+frontend/node_modules/
+frontend/dist/
+
+# OS
+.DS_Store
+Thumbs.db

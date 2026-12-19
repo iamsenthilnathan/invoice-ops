@@ -1,0 +1,64 @@
+{
+  "d01_corporate_clean.pdf": {
+    "vendor_name": "Acme Cloud Services Inc.",
+    "invoice_number": "ACS-2026-501",
+    "po_number": "PO-2026-1001",
+    "currency": "USD",
+    "total_amount": "1600.00",
+    "expected_decision": "APPROVED"
+  },
+  "d02_tax_and_discount.pdf": {
+    "vendor_name": "Acme Cloud Services Inc.",
+    "invoice_number": "ACS-2026-502",
+    "po_number": "PO-2026-1001",
+    "currency": "USD",
+    "subtotal": "1000.00",
+    "tax_amount": "80.00",
+    "discount_amount": "50.00",
+    "total_amount": "1030.00",
+    "expected_decision": "APPROVED"
+  },
+  "d03_missing_po.pdf": {
+    "vendor_name": "Apex Office Supplies LLC",
+    "invoice_number": "AOS-2026-503",
+    "po_number": null,
+    "currency": "USD",
+    "total_amount": "250.00",
+    "expected_decision": "NEEDS_REVIEW"
+  },
+  "d04_duplicate_copy.pdf": {
+    "vendor_name": "Acme Cloud Services Inc.",
+    "invoice_number": "ACS-2026-501",
+    "po_number": "PO-2026-1001",
+    "total_amount": "1600.00",
+    "expected_decision": "REJECTED"
+  },
+  "d05_qty_mismatch.pdf": {
+    "vendor_name": "Apex Office Supplies LLC",
+    "invoice_number": "AOS-2026-505",
+    "po_number": "PO-2026-1002",
+    "total_amount": "1000.00",
+    "expected_decision": "NEEDS_REVIEW"
+  },
+  "d06_po_exhaustion.pdf": {
+    "vendor_name": "Acme Cloud Services Inc.",
+    "invoice_number": "ACS-2026-506",
+    "po_number": "PO-2026-1001",
+    "total_amount": "8000.00",
+    "expected_decision": "REJECTED"
+  },
+  "d07_scanned_arial.pdf": {
+    "vendor_name": "Apex Office Supplies LLC",
+    "invoice_number": "AOS-2026-881",
+    "po_number": "PO-2026-1002",
+    "total_amount": "500.00",
+    "expected_decision": "APPROVED"
+  },
+  "d08_unfamiliar_layout.pdf": {
+    "vendor_name": "Northstar Data Labs",
+    "invoice_number": "NDL-9042",
+    "po_number": "PO-2026-1001",
+    "total_amount": "1200.00",
+    "expected_decision": "NEEDS_REVIEW"
+  }
+}
