@@ -1,3 +1,4 @@
+import hashlib
 import os
 import statistics
 import time
@@ -43,6 +44,16 @@ from app.services.workflow import execute_invoice_workflow
 UPLOAD_DIR = Path(os.getenv("UPLOAD_DIR", str(Path(__file__).resolve().parent.parent / "uploads")))
 DEMO_DIR = Path(__file__).resolve().parent.parent / "demo_invoices"
 UPLOAD_RATE_LIMIT_PER_MIN = int(os.getenv("UPLOAD_RATE_LIMIT_PER_MIN", "15"))
+PUBLIC_DEMO_MODE = os.getenv("PUBLIC_DEMO_MODE", "false").strip().lower() in ("1", "true", "yes")
+
+
+def _allowed_demo_hashes() -> set[str]:
+    hashes: set[str] = set()
+    for item in DEMO_SAMPLES:
+        p = DEMO_DIR / item["file_name"]
+        if p.is_file():
+            hashes.add(hashlib.sha256(p.read_bytes()).hexdigest())
+    return hashes
 
 DEMO_SAMPLES = [
     {"file_name": "demo_01_clean_approved.pdf", "label": "Clean invoice (Approved)", "description": "Standard digital invoice matching PO-2026-1001."},
@@ -214,6 +225,12 @@ def create_app(
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
         except (PDFPasswordProtectedError, PDFCorruptedError) as exc:
             raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+
+        if PUBLIC_DEMO_MODE and ingested.file_hash not in _allowed_demo_hashes():
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Public demo mode accepts only the supplied synthetic sample invoices. Download a sample from the upload dialog to test the workflow.",
+            )
 
         app_upload_dir.mkdir(parents=True, exist_ok=True)
         stored_name = f"{ingested.file_hash[:16]}_{Path(ingested.file_name).name}"
@@ -454,7 +471,25 @@ def create_app(
     if static_dir.is_dir():
         import mimetypes
         mimetypes.add_type("application/javascript", ".mjs")
-        app.mount("/", StaticFiles(directory=str(static_dir), html=True), name="static")
+        assets_dir = static_dir / "assets"
+        if assets_dir.is_dir():
+            app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="static-assets")
+
+        static_root = static_dir.resolve()
+        index_html = static_root / "index.html"
+
+        @app.get("/{full_path:path}", include_in_schema=False)
+        def serve_spa(full_path: str):
+            if full_path.startswith("api/"):
+                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="API endpoint not found.")
+            candidate = (static_root / full_path).resolve()
+            try:
+                candidate.relative_to(static_root)
+            except ValueError as exc:
+                raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Invalid path.") from exc
+            if full_path and candidate.is_file():
+                return FileResponse(str(candidate))
+            return FileResponse(str(index_html))
 
     return app
 

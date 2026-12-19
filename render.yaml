@@ -17,6 +17,8 @@ services:
         value: "10"
       - key: LLM_DAILY_CALL_LIMIT
         value: "100"
+      - key: PUBLIC_DEMO_MODE
+        value: "true"
       - key: DATABASE_URL
         value: sqlite:////tmp/invoice_to_decision.db
       - key: UPLOAD_DIR
