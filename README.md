@@ -66,8 +66,10 @@ Download any of the 6 **synthetic demo invoices** directly inside the **Upload i
 2. `demo_02_quantity_discrepancy.pdf` → `NEEDS_REVIEW` (4 units vs. PO quantity 2)
 3. `demo_03_duplicate.pdf` → `REJECTED` (SHA-256 duplicate of `demo_01` under a new filename)
 4. `demo_04_exceeds_po_balance.pdf` → `REJECTED` (`$9,000.00` exceeds `$8,400.00` remaining PO balance)
-5. `demo_05_scanned_ocr.pdf` → `APPROVED` (rasterized image-only PDF via OCR fallback)
-6. `demo_06_unfamiliar_ai_assisted.pdf` → `APPROVED` via `PDF_TEXT+HYBRID(groq)` when `LLM_API_KEY` is configured
+5. `demo_05_scanned_ocr.pdf` → `NEEDS_REVIEW` (Tesseract OCR extracts 8/8 header/financial fields; routed safely to review because PO line items are missing)
+6. `demo_06_unfamiliar_ai_assisted.pdf` → `NEEDS_REVIEW` via `PDF_TEXT+HYBRID(groq)` (Groq recovers header/financial fields; routed safely to review because PO line items are missing)
+
+> **Shared demo state:** The public Render deployment uses a single shared ephemeral SQLite database with strict duplicate prevention. Re-uploading an already-processed sample returns `REJECTED` (duplicate). **Evaluators can inspect existing processed Runs `#1–#6` directly in the Decision inbox** without re-uploading.
 
 ## Evaluation Methodology & Actual Results
 Evaluated across controlled **synthetic** corpora (`backend/test_pdfs_hybrid/` and `backend/test_pdfs_independent/`):
@@ -85,4 +87,4 @@ Evaluated across controlled **synthetic** corpora (`backend/test_pdfs_hybrid/` a
 - **No payment execution:** `APPROVED` indicates eligibility for further payment processing, not that payment occurred.
 - **Read-only review workflow:** Manual override, exception resolution, snooze, and vendor messaging are intentionally out of scope.
 - **Free-tier AI limitations:** Live Groq calls are subject to free-tier TPM/RPM limits; retries and deterministic fallback protect validation integrity.
-- **Accessibility testing scope:** Live `axe-core` 4.10.2 audit on the deployed Decision inbox passed `38` rules with `2` remaining violation types disclosed in [milestone_4c2_deployment_report.md](milestone_4c2_deployment_report.md) (`aria-required-attr`: `1` critical, `color-contrast`: `10` serious). Full WCAG 2.2 AA certification requires remediating those findings plus testing with NVDA/VoiceOver and real users.
+- **Accessibility testing scope:** Live `axe-core` 4.10.2 audit on the deployed, populated Decision inbox returned **`0` violations** (`38` rules passed, `2` incomplete, `0` console errors; see [milestone_4c2_deployment_report.md](milestone_4c2_deployment_report.md)). Full WCAG 2.2 AA certification still requires manual screen-reader testing with NVDA/VoiceOver and real users.
