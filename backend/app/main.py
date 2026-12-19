@@ -59,7 +59,7 @@ DEMO_SAMPLES = [
     {"file_name": "demo_01_clean_approved.pdf", "label": "Clean invoice (Approved)", "description": "Standard digital invoice matching PO-2026-1001."},
     {"file_name": "demo_02_quantity_discrepancy.pdf", "label": "Quantity discrepancy (Review)", "description": "Bills 4 units against a PO quantity of 2."},
     {"file_name": "demo_03_duplicate.pdf", "label": "Duplicate invoice (Rejected)", "description": "Exact copy of demo_01 under a different filename."},
-    {"file_name": "demo_04_exceeds_po_balance.pdf", "label": "Exceeds PO balance (Rejected)", "description": "Requests $8,000.00 against remaining PO balance."},
+    {"file_name": "demo_04_exceeds_po_balance.pdf", "label": "Exceeds PO balance (Rejected)", "description": "Requests $9,000.00 against $8,400.00 remaining PO balance."},
     {"file_name": "demo_05_scanned_ocr.pdf", "label": "Scanned invoice (OCR)", "description": "Image-only PDF processed via OCR fallback."},
     {"file_name": "demo_06_unfamiliar_ai_assisted.pdf", "label": "Unfamiliar layout (AI-assisted)", "description": "Unlabeled statement exercising live hybrid Groq recovery."},
 ]
